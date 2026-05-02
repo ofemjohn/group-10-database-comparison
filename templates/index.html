@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Group 10 — Database Comparison</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{--bg:#0f1117;--surface:#1a1d27;--surface2:#232733;--border:#2e3345;--text:#e4e7f1;--text2:#8b92a8;--accent:#6c5ce7;--accent2:#a29bfe;--mysql:#00758f;--postgres:#336791;--sqlite:#003b57;--green:#00b894;--red:#ff6b6b;--orange:#fdcb6e}
+        body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+        .header{background:linear-gradient(135deg,#1a1d27 0%,#232733 100%);border-bottom:1px solid var(--border);padding:20px 32px;display:flex;align-items:center;justify-content:space-between}
+        .header h1{font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .header .subtitle{color:var(--text2);font-size:13px;margin-top:2px}
+        .status-dots{display:flex;gap:12px}
+        .status-dot{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);padding:6px 12px;border-radius:20px;background:var(--surface);border:1px solid var(--border)}
+        .status-dot .dot{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 2s infinite}
+        .status-dot.ok .dot{background:var(--green)}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+        .main{display:grid;grid-template-columns:280px 1fr;height:calc(100vh - 73px)}
+        .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:20px;overflow-y:auto}
+        .sidebar h3{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text2);margin-bottom:12px}
+        .preset{padding:10px 12px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--text);margin-bottom:4px;transition:all .2s;border:1px solid transparent}
+        .preset:hover{background:var(--surface2);border-color:var(--border)}
+        .preset.active{background:rgba(108,92,231,.15);border-color:var(--accent);color:var(--accent2)}
+        .preset .tag{font-size:10px;color:var(--text2);margin-top:2px}
+        .content{padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+        .editor-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+        .editor-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--surface2)}
+        .editor-header span{font-size:13px;font-weight:600;color:var(--text2)}
+        .db-toggles{display:flex;gap:6px}
+        .db-toggle{padding:5px 12px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text2);transition:all .2s}
+        .db-toggle.active{color:#fff}
+        .db-toggle.active.mysql{background:var(--mysql);border-color:var(--mysql)}
+        .db-toggle.active.postgres{background:var(--postgres);border-color:var(--postgres)}
+        .db-toggle.active.sqlite{background:var(--sqlite);border-color:var(--sqlite)}
+        textarea{width:100%;min-height:200px;padding:16px;background:var(--bg);color:var(--accent2);border:none;font-family:'JetBrains Mono',monospace;font-size:14px;resize:vertical;outline:none}
+        .run-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-top:1px solid var(--border)}
+        .run-btn{padding:8px 24px;border-radius:8px;background:linear-gradient(135deg,var(--accent),#7c6cf0);color:#fff;font-weight:600;font-size:13px;border:none;cursor:pointer;transition:all .2s}
+        .run-btn:hover{transform:translateY(-1px);box-shadow:0 4px 15px rgba(108,92,231,.4)}
+        .run-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+        .run-hint{font-size:12px;color:var(--text2)}
+        .results-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(350px,1fr));gap:16px}
+        .result-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+        .result-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+        .result-header .db-name{font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+        .result-header .db-badge{width:10px;height:10px;border-radius:3px}
+        .result-header .timing{font-size:12px;color:var(--green);font-family:'JetBrains Mono',monospace}
+        .result-header .err{color:var(--red)}
+        .result-body{overflow-x:auto;max-height:400px;overflow-y:auto}
+        table{width:100%;border-collapse:collapse;font-size:13px}
+        th{background:var(--surface2);padding:8px 12px;text-align:left;font-weight:600;color:var(--text2);position:sticky;top:0;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+        td{padding:8px 12px;border-top:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text)}
+        tr:hover td{background:rgba(108,92,231,.05)}
+        .null-val{color:var(--text2);font-style:italic}
+        .empty-state{padding:40px;text-align:center;color:var(--text2);font-size:14px}
+        .error-msg{padding:16px;color:var(--red);font-family:'JetBrains Mono',monospace;font-size:13px;background:rgba(255,107,107,.08)}
+        .row-count{padding:8px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--text2);background:var(--surface2)}
+        .loading{display:inline-block;width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        @media(max-width:768px){.main{grid-template-columns:1fr}.sidebar{display:none}.results-grid{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>Group 10 — Database Comparison</h1>
+            <div class="subtitle">MySQL · PostgreSQL · SQLite — Side-by-side query execution</div>
+        </div>
+        <div class="status-dots" id="statusDots"></div>
+    </div>
+    <div class="main">
+        <div class="sidebar">
+            <h3>Preset Queries</h3>
+            <div id="presets"></div>
+        </div>
+        <div class="content">
+            <div class="editor-card">
+                <div class="editor-header">
+                    <span>SQL Editor</span>
+                    <div class="db-toggles">
+                        <button class="db-toggle mysql active" data-db="mysql" onclick="toggleDB(this)">MySQL</button>
+                        <button class="db-toggle postgres active" data-db="postgres" onclick="toggleDB(this)">PostgreSQL</button>
+                        <button class="db-toggle sqlite active" data-db="sqlite" onclick="toggleDB(this)">SQLite</button>
+                    </div>
+                </div>
+                <textarea id="queryInput" placeholder="SELECT * FROM customers;" spellcheck="false">SELECT id, name, age
+FROM customers
+WHERE age >= 30;</textarea>
+                <div class="run-bar">
+                    <span class="run-hint">⌘ + Enter to run</span>
+                    <button class="run-btn" id="runBtn" onclick="runQuery()">▶ Run Query</button>
+                </div>
+                <div id="jsonHint" style="display:none;padding:10px 16px;background:rgba(253,203,110,.08);border-top:1px solid var(--border);font-size:12px;color:var(--orange)">
+                    ⚡ <strong>JSON Query Mode</strong> — Each database will receive its own syntax-specific query (MySQL: JSON_EXTRACT, PostgreSQL: ->> operator, SQLite: json_extract)
+                </div>
+            </div>
+            <div class="results-grid" id="results">
+                <div class="empty-state">Run a query to see results from all three databases</div>
+            </div>
+        </div>
+    </div>
+<script>
+const PRESETS = [
+    {name:"Basic SELECT",query:"SELECT id, name, age\nFROM customers\nWHERE age >= 30;",tag:"WHERE filter"},
+    {name:"All Customers",query:"SELECT * FROM customers;",tag:"Full table scan + JSON column"},
+    {name:"JOIN — Orders + Customers",query:"SELECT o.id AS order_id, c.name AS customer,\n       o.order_date\nFROM orders o\nJOIN customers c ON o.customer_id = c.id;",tag:"INNER JOIN"},
+    {name:"Aggregate — Total Spent",query:"SELECT c.name,\n       SUM(od.quantity * p.price) AS total_spent\nFROM customers c\nJOIN orders o ON c.id = o.customer_id\nJOIN order_details od ON o.id = od.order_id\nJOIN products p ON od.product_id = p.id\nGROUP BY c.name\nORDER BY total_spent DESC;",tag:"Multi-table JOIN + SUM"},
+    {name:"Subquery",query:"SELECT name, age FROM customers\nWHERE id IN (\n  SELECT customer_id FROM orders\n);",tag:"IN subquery"},
+    {name:"JSON — Extract Theme",tag:"JSON field extraction",perDb:{
+        mysql:"SELECT name,\n  JSON_EXTRACT(preferences, '$.theme') AS theme\nFROM customers\nWHERE preferences IS NOT NULL;",
+        postgres:"SELECT name,\n  preferences->>'theme' AS theme\nFROM customers\nWHERE preferences IS NOT NULL;",
+        sqlite:"SELECT name,\n  json_extract(preferences, '$.theme') AS theme\nFROM customers\nWHERE preferences IS NOT NULL;"}},
+    {name:"JSON — Filter by Value",tag:"JSON WHERE clause",perDb:{
+        mysql:"SELECT name, age\nFROM customers\nWHERE JSON_EXTRACT(preferences, '$.theme') = '\"dark\"';",
+        postgres:"SELECT name, age\nFROM customers\nWHERE preferences->>'theme' = 'dark';",
+        sqlite:"SELECT name, age\nFROM customers\nWHERE json_extract(preferences, '$.theme') = 'dark';"}},
+    {name:"JSON — All Keys",tag:"JSON key listing",perDb:{
+        mysql:"SELECT name,\n  JSON_KEYS(preferences) AS pref_keys\nFROM customers\nWHERE preferences IS NOT NULL;",
+        postgres:"SELECT name,\n  jsonb_object_keys(preferences) AS pref_key\nFROM customers\nWHERE preferences IS NOT NULL;",
+        sqlite:"SELECT c.name, key AS pref_key\nFROM customers c, json_each(c.preferences)\nWHERE c.preferences IS NOT NULL;"}},
+];
+
+let activePreset = null;
+
+function initPresets(){
+    const c=document.getElementById('presets');
+    PRESETS.forEach((p,i)=>{
+        const d=document.createElement('div');
+        d.className='preset' + (p.perDb ? ' json-preset' : '');
+        const badge = p.perDb ? '<span style="background:var(--orange);color:#000;font-size:9px;padding:1px 5px;border-radius:3px;margin-left:4px;font-weight:700">JSON</span>' : '';
+        d.innerHTML=`${p.name}${badge}<div class="tag">${p.tag}</div>`;
+        d.onclick=()=>{
+            document.querySelectorAll('.preset').forEach(x=>x.classList.remove('active'));
+            d.classList.add('active');
+            activePreset = p;
+            document.getElementById('queryInput').value = p.perDb ? p.perDb.mysql : p.query;
+            if(p.perDb) updateEditorHint(true); else updateEditorHint(false);
+        };
+        if(i===0){d.classList.add('active'); activePreset=p;}
+        c.appendChild(d);
+    });
+}
+
+function updateEditorHint(isJson){
+    const hint=document.getElementById('jsonHint');
+    hint.style.display = isJson ? 'block' : 'none';
+}
+
+function toggleDB(el){el.classList.toggle('active')}
+
+function getSelectedDBs(){
+    return [...document.querySelectorAll('.db-toggle.active')].map(b=>b.dataset.db);
+}
+
+async function runQuery(){
+    const dbs=getSelectedDBs();
+    if(!dbs.length){alert('Select at least one database');return}
+    const btn=document.getElementById('runBtn');
+    const res=document.getElementById('results');
+    btn.disabled=true;btn.innerHTML='<span class="loading"></span> Running...';
+    res.innerHTML='';
+    try{
+        // If activePreset has perDb queries, send each DB its own query
+        if(activePreset && activePreset.perDb){
+            const promises = dbs.map(db => {
+                const q = activePreset.perDb[db] || document.getElementById('queryInput').value.trim();
+                return fetch('/api/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:q,databases:[db]})}).then(r=>r.json());
+            });
+            const allData = await Promise.all(promises);
+            const combined = allData.flatMap(d=>d.results);
+            renderResults(combined);
+        } else {
+            const query=document.getElementById('queryInput').value.trim();
+            if(!query){btn.disabled=false;btn.innerHTML='▶ Run Query';return}
+            const r=await fetch('/api/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,databases:dbs})});
+            const data=await r.json();
+            renderResults(data.results);
+        }
+    }catch(e){res.innerHTML=`<div class="error-msg">Network error: ${e.message}</div>`}
+    btn.disabled=false;btn.innerHTML='▶ Run Query';
+}
+
+function renderResults(results){
+    const c=document.getElementById('results');c.innerHTML='';
+    const colors={mysql:'#00758f',postgres:'#336791',sqlite:'#003b57'};
+    const labels={mysql:'MySQL',postgres:'PostgreSQL',sqlite:'SQLite'};
+    results.forEach(r=>{
+        const card=document.createElement('div');card.className='result-card';
+        let body='';
+        const queryLine = (activePreset && activePreset.perDb) ? `<div style="padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);white-space:pre-wrap;max-height:80px;overflow-y:auto">${r.query}</div>` : '';
+        if(r.error){body=`<div class="error-msg">❌ ${r.error}</div>`}
+        else if(r.columns&&r.columns.length){
+            body=`<div class="result-body"><table><thead><tr>${r.columns.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${r.rows.map(row=>`<tr>${row.map(v=>v===null?'<td class="null-val">NULL</td>':`<td>${typeof v==='object'?JSON.stringify(v):v}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="row-count">${r.rows.length} row(s) returned</div>`;
+        }else{body=`<div class="empty-state" style="padding:20px">Query executed — ${r.row_count} row(s) affected</div>`}
+        card.innerHTML=`<div class="result-header"><span class="db-name"><span class="db-badge" style="background:${colors[r.database]}"></span>${labels[r.database]}</span><span class="timing${r.error?' err':''}">${r.error?'ERROR':r.execution_time_ms+'ms'}</span></div>${queryLine}${body}`;
+        c.appendChild(card);
+    });
+}
+
+async function checkHealth(){
+    const c=document.getElementById('statusDots');
+    try{
+        const r=await fetch('/api/health');const d=await r.json();
+        const labels={mysql:'MySQL',postgres:'PostgreSQL',sqlite:'SQLite'};
+        c.innerHTML='';
+        for(const[db,info]of Object.entries(d)){
+            const el=document.createElement('div');
+            el.className=`status-dot ${info.status==='connected'?'ok':''}`;
+            el.innerHTML=`<span class="dot"></span>${labels[db]||db}`;
+            c.appendChild(el);
+        }
+    }catch(e){c.innerHTML='<div class="status-dot"><span class="dot"></span>API Offline</div>'}
+}
+
+document.getElementById('queryInput').addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();runQuery()}});
+initPresets();checkHealth();
+</script>
+</body>
+</html>
