@@ -7,7 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
         *{margin:0;padding:0;box-sizing:border-box}
-        :root{--bg:#0f1117;--surface:#1a1d27;--surface2:#232733;--border:#2e3345;--text:#e4e7f1;--text2:#8b92a8;--accent:#6c5ce7;--accent2:#a29bfe;--mysql:#00758f;--postgres:#336791;--sqlite:#003b57;--green:#00b894;--red:#ff6b6b;--orange:#fdcb6e}
+        :root{--bg:#0f1117;--surface:#1a1d27;--surface2:#232733;--border:#2e3345;--text:#e4e7f1;--text2:#8b92a8;--accent:#6c5ce7;--accent2:#a29bfe;--mysql:#00758f;--postgres:#336791;--sqlite:#0f80cc;--green:#00b894;--red:#ff6b6b;--orange:#fdcb6e}
         body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
         .header{background:linear-gradient(135deg,#1a1d27 0%,#232733 100%);border-bottom:1px solid var(--border);padding:20px 32px;display:flex;align-items:center;justify-content:space-between}
         .header h1{font-size:22px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
@@ -108,15 +108,15 @@ const PRESETS = [
     {name:"Aggregate — Total Spent",query:"SELECT c.name,\n       SUM(od.quantity * p.price) AS total_spent\nFROM customers c\nJOIN orders o ON c.id = o.customer_id\nJOIN order_details od ON o.id = od.order_id\nJOIN products p ON od.product_id = p.id\nGROUP BY c.name\nORDER BY total_spent DESC;",tag:"Multi-table JOIN + SUM"},
     {name:"Subquery",query:"SELECT name, age FROM customers\nWHERE id IN (\n  SELECT customer_id FROM orders\n);",tag:"IN subquery"},
     {name:"JSON — Extract Theme",tag:"JSON field extraction",perDb:{
-        mysql:"SELECT name,\n  JSON_EXTRACT(preferences, '$.theme') AS theme\nFROM customers\nWHERE preferences IS NOT NULL;",
+        mysql:"SELECT name,\n  preferences->>'$.theme' AS theme\nFROM customers\nWHERE preferences IS NOT NULL;",
         postgres:"SELECT name,\n  preferences->>'theme' AS theme\nFROM customers\nWHERE preferences IS NOT NULL;",
         sqlite:"SELECT name,\n  json_extract(preferences, '$.theme') AS theme\nFROM customers\nWHERE preferences IS NOT NULL;"}},
     {name:"JSON — Filter by Value",tag:"JSON WHERE clause",perDb:{
-        mysql:"SELECT name, age\nFROM customers\nWHERE JSON_EXTRACT(preferences, '$.theme') = '\"dark\"';",
+        mysql:"SELECT name, age\nFROM customers\nWHERE preferences->>'$.theme' = 'dark';",
         postgres:"SELECT name, age\nFROM customers\nWHERE preferences->>'theme' = 'dark';",
         sqlite:"SELECT name, age\nFROM customers\nWHERE json_extract(preferences, '$.theme') = 'dark';"}},
     {name:"JSON — All Keys",tag:"JSON key listing",perDb:{
-        mysql:"SELECT name,\n  JSON_KEYS(preferences) AS pref_keys\nFROM customers\nWHERE preferences IS NOT NULL;",
+        mysql:"SELECT c.name, k.pref_key\nFROM customers c,\n     JSON_TABLE(JSON_KEYS(c.preferences), '$[*]' COLUMNS (pref_key VARCHAR(50) PATH '$')) k\nWHERE c.preferences IS NOT NULL;",
         postgres:"SELECT name,\n  jsonb_object_keys(preferences) AS pref_key\nFROM customers\nWHERE preferences IS NOT NULL;",
         sqlite:"SELECT c.name, key AS pref_key\nFROM customers c, json_each(c.preferences)\nWHERE c.preferences IS NOT NULL;"}},
 ];
@@ -146,6 +146,12 @@ function updateEditorHint(isJson){
     const hint=document.getElementById('jsonHint');
     hint.style.display = isJson ? 'block' : 'none';
 }
+
+document.getElementById('queryInput').addEventListener('input', () => {
+    activePreset = null;
+    document.querySelectorAll('.preset').forEach(x=>x.classList.remove('active'));
+    updateEditorHint(false);
+});
 
 function toggleDB(el){el.classList.toggle('active')}
 

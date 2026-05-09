@@ -140,19 +140,93 @@ def setup_mysql():
 
 
 def setup_postgres():
-    """Verify PostgreSQL database (already set up)."""
-    print("🔧 Checking PostgreSQL...")
+    """Set up PostgreSQL database with all tables and data."""
+    print("🔧 Setting up PostgreSQL...")
     conn = psycopg2.connect(
         host="localhost", dbname="GROUP_10DB", user="postgres", password="postgres"
     )
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT table_name FROM information_schema.tables WHERE table_schema='public'"
-    )
-    tables = [t[0] for t in cursor]
+
+    # Create tables
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS customers (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            age INT,
+            preferences JSONB
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS products (
+            id SERIAL PRIMARY KEY,
+            name VARCHAR(100) NOT NULL,
+            price DECIMAL(10, 2)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS orders (
+            id SERIAL PRIMARY KEY,
+            customer_id INT REFERENCES customers(id),
+            order_date DATE
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS order_details (
+            id SERIAL PRIMARY KEY,
+            order_id INT REFERENCES orders(id),
+            product_id INT REFERENCES products(id),
+            quantity INT
+        )
+    """)
+
+    # Insert data only if tables are empty
+    cursor.execute("SELECT COUNT(*) FROM customers")
+    if cursor.fetchone()[0] == 0:
+        for c in CUSTOMERS:
+            prefs = json.dumps(c[3]) if c[3] else None
+            cursor.execute(
+                "INSERT INTO customers (id, name, age, preferences) VALUES (%s, %s, %s, %s)",
+                (c[0], c[1], c[2], prefs),
+            )
+    else:
+        # Update preferences on existing rows if they are NULL
+        for c in CUSTOMERS:
+            prefs = json.dumps(c[3]) if c[3] else None
+            cursor.execute(
+                "UPDATE customers SET preferences = %s WHERE id = %s AND preferences IS NULL",
+                (prefs, c[0]),
+            )
+
+    cursor.execute("SELECT COUNT(*) FROM products")
+    if cursor.fetchone()[0] == 0:
+        for p in PRODUCTS:
+            cursor.execute(
+                "INSERT INTO products (id, name, price) VALUES (%s, %s, %s)", p
+            )
+
+    cursor.execute("SELECT COUNT(*) FROM orders")
+    if cursor.fetchone()[0] == 0:
+        for o in ORDERS:
+            cursor.execute(
+                "INSERT INTO orders (id, customer_id, order_date) VALUES (%s, %s, %s)",
+                o,
+            )
+
+    cursor.execute("SELECT COUNT(*) FROM order_details")
+    if cursor.fetchone()[0] == 0:
+        for od in ORDER_DETAILS:
+            cursor.execute(
+                "INSERT INTO order_details (id, order_id, product_id, quantity) VALUES (%s, %s, %s, %s)",
+                od,
+            )
+
+    conn.commit()
     cursor.close()
     conn.close()
-    print(f"  ✅ PostgreSQL ready — GROUP_10DB with tables: {tables}")
+    print("  ✅ PostgreSQL ready — GROUP_10DB with 4 tables")
 
 
 def setup_sqlite():
